@@ -6,14 +6,11 @@ readme = "README.md"
 authors = [
     { name = "poximy", email = "76846708+poximy@users.noreply.github.com" }
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "streamlit>=1.69.0",
+    "openpyxl>=3.1",
 ]
 
 [project.scripts]
 ups-samples = "ups_samples:main"
-
-[build-system]
-requires = ["uv_build>=0.14.0,<0.15.0"]
-build-backend = "uv_build"
