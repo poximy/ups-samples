@@ -64,10 +64,10 @@ ZERO_FILL = PatternFill("solid", start_color="FFF2CC")
 COL_WIDTHS = {
     "Order #": 12,
     "Item No": 12,
-    "Item Name": 40,
+    "Item Name": 64,
     "Order Qty": 10,
     "U/M": 7,
-    "Current Location": 20,
+    "Current Location": 18,
     "Previous Location": 16,
     "Quantity Available": 18,
 }
@@ -363,7 +363,7 @@ def match_orders_to_inventory(orders: pd.DataFrame, tk_file) -> pd.DataFrame:
     print("--------------")
 
     result["Quantity Available"] = result["Quantity Available"].fillna(0)
-    result["Current Location"] = result["Current Location"].fillna("N/A").str.split(";").str[0]
+    result["Current Location"] = result["Current Location"].fillna("N/I").str.split(";").str[0]
     result["Previous Location"] = result["Previous Location"].fillna("")
 
     cols = [
@@ -547,7 +547,7 @@ def build_summary_sheet(wb, summary: dict):
     ws = wb.create_sheet("Summary")
 
     title = ws.cell(row=1, column=1, value="Samples Orders Summary")
-    title.font = Font(bold=True, size=14)
+    title.font = Font(bold=True, size=13)
 
     r = 3
     for label, value in summary.items():
@@ -575,22 +575,24 @@ def build_summary_sheet(wb, summary: dict):
     return ws
 
 FONT_NAME = "Calibri"
-FONT_SIZE = 16
+FONT_SIZE = 13
 
 
 def apply_font(wb):
-    """Set one font face and size on every cell, keeping bold and color."""
+    """One font for every cell, bold and centered; keeps color."""
     for ws in wb.worksheets:
         for row in ws.iter_rows():
             for cell in row:
                 font = copy(cell.font)
                 font.name = FONT_NAME
                 font.size = FONT_SIZE
+                font.bold = True
                 cell.font = font
+                cell.alignment = Alignment(horizontal="center", vertical="center")
 
         # Widen columns to fit the larger text
         for dim in ws.column_dimensions.values():
-            dim.width = dim.width * FONT_SIZE / 11
+            dim.width = dim.width * FONT_SIZE / 13
 
 def build_excel(result: pd.DataFrame) -> io.BytesIO:
     # Force the same order again before exporting.
