@@ -62,14 +62,14 @@ LABEL_FILL = PatternFill("solid", start_color="D9E2F3")
 ZERO_FILL = PatternFill("solid", start_color="FFF2CC")
 
 COL_WIDTHS = {
-    "Order #": 12,
-    "Item No": 12,
+    "Order #": 16,
+    "Item No": 16,
     "Item Name": 64,
-    "Order Qty": 10,
+    "Order Qty": 12,
     "U/M": 7,
-    "Current Location": 18,
-    "Previous Location": 16,
-    "Quantity Available": 18,
+    "Current Location": 20,
+    "Previous Location": 20,
+    "Quantity Available": 20,
 }
 
 
