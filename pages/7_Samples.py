@@ -23,6 +23,7 @@ import pandas as pd
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
+from copy import copy
 
 st.set_page_config(page_title="Order vs Inventory Matcher", layout="wide")
 
@@ -50,7 +51,10 @@ PRIMARY_SUFFIXES = ("A", "B")
 BLACKHOLE_MARKERS = ("BLACKHOL",)
 
 # Carried through the pipeline but never written to the order sheets.
-HIDDEN_COLS = {"_OrderSortKey", "Order Date"}
+HIDDEN_COLS = {
+    "_OrderSortKey",
+    "Order Date",
+}
 
 HEADER_FONT = Font(bold=True, color="FFFFFF")
 HEADER_FILL = PatternFill("solid", start_color="2F5496")
@@ -58,12 +62,12 @@ LABEL_FILL = PatternFill("solid", start_color="D9E2F3")
 ZERO_FILL = PatternFill("solid", start_color="FFF2CC")
 
 COL_WIDTHS = {
-    "Order #": 13,
-    "Item No": 13,
+    "Order #": 12,
+    "Item No": 12,
     "Item Name": 40,
     "Order Qty": 10,
     "U/M": 7,
-    "Current Location": 30,
+    "Current Location": 20,
     "Previous Location": 16,
     "Quantity Available": 18,
 }
@@ -252,6 +256,15 @@ def clean_um(um):
     """Unit of measure, upper-cased and trimmed (CA, EA, ...)."""
     return _clean(um).upper()
 
+def normalize_item_no(v) -> str:
+    """Item no as text in the same form as inventory SKUs (keeps trailing zeros)."""
+    if pd.isna(v):
+        return ""
+    if isinstance(v, float):
+        if v.is_integer():
+            return str(int(v))           # 12150.0 -> "12150"
+        return f"{v:.5f}"                # 1215.101 -> "1215.10100"
+    return str(v).strip()                # text cells pass through unchanged
 
 def load_sample_orders(file) -> pd.DataFrame:
     xl = pd.ExcelFile(file)
@@ -305,7 +318,7 @@ def load_sample_orders(file) -> pd.DataFrame:
             "Order Date": order_date,
             "Order #": [normalize_order_no(n, r) for n, r in zip(order_no_numeric, order_no_raw)],
             "_OrderSortKey": order_no_numeric,
-            "Item No": df["Item no"].astype(str).str.strip(),
+            "Item No": df["Item no"].map(normalize_item_no),
             "Item Name": item_name,
             "Order Qty": [clean_qty(q) for q in qty_num],
             "U/M": [clean_um(u) for u in um],
@@ -344,8 +357,13 @@ def match_orders_to_inventory(orders: pd.DataFrame, tk_file) -> pd.DataFrame:
         right_on="SKU"
     ).drop(columns=["SKU"])
 
+    print("--------------")
+    print(result['Current Location'][0], "--------------")
+    print(result['Current Location'], "--------------")
+    print("--------------")
+
     result["Quantity Available"] = result["Quantity Available"].fillna(0)
-    result["Current Location"] = result["Current Location"].fillna("Not found in inventory")
+    result["Current Location"] = result["Current Location"].fillna("N/A").str.split(";").str[0]
     result["Previous Location"] = result["Previous Location"].fillna("")
 
     cols = [
@@ -556,6 +574,23 @@ def build_summary_sheet(wb, summary: dict):
 
     return ws
 
+FONT_NAME = "Calibri"
+FONT_SIZE = 16
+
+
+def apply_font(wb):
+    """Set one font face and size on every cell, keeping bold and color."""
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                font = copy(cell.font)
+                font.name = FONT_NAME
+                font.size = FONT_SIZE
+                cell.font = font
+
+        # Widen columns to fit the larger text
+        for dim in ws.column_dimensions.values():
+            dim.width = dim.width * FONT_SIZE / 11
 
 def build_excel(result: pd.DataFrame) -> io.BytesIO:
     # Force the same order again before exporting.
@@ -568,6 +603,7 @@ def build_excel(result: pd.DataFrame) -> io.BytesIO:
     write_order_sheet(wb, "Regular Orders", regular)
     write_order_sheet(wb, "Samples Orders", samples)
     build_summary_sheet(wb, build_summary(result))
+    apply_font(wb)   # new line
 
     buf = io.BytesIO()
     wb.save(buf)
@@ -666,7 +702,7 @@ if orders_file and tk_file:
     if mixed:
         verb = "contains" if len(mixed) == 1 else "contain"
         caption += (
-            f" — {', '.join(mixed)} {verb} both regular and sample items." 
+            f" — {', '.join(mixed)} {verb} both regular and sample items."
         )
 
     st.caption(caption)
